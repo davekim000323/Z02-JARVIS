@@ -1,32 +1,19 @@
-<div align="center">
+<p align="center"><img src=".github/banner.svg" width="100%" alt="Z02 JARVIS"></p>
 
-# 🦾 JARVIS
+<p align="center">
+  <img src="https://img.shields.io/badge/status-archived-be123c?style=flat-square&labelColor=24292f" alt="status archived">
+  <img src="https://img.shields.io/badge/Isaac%20Lab-be123c?style=flat-square" alt="Isaac Lab">
+  <img src="https://img.shields.io/badge/SmolVLA-be123c?style=flat-square" alt="SmolVLA">
+  <img src="https://img.shields.io/badge/SO--101-be123c?style=flat-square" alt="SO-101">
+</p>
 
-### Tool-Latent Conditioned RL for Zero-Demo VLA Fine-Tuning
+> Teaching a low-cost SO-101 arm to pick, place and hand over tools with zero human demonstrations.
 
-*Teaching a low-cost SO-101 arm to pick, place, and hand over tools — with **zero human demonstrations**.*
+## Overview
 
-<br>
-
-<img src="assets/tool_rl_parallel.gif" width="70%" alt="Tool-conditioned RL training across parallel Isaac Lab environments"/>
-
-<br><br>
-
-`SmolVLA-450M` · `Isaac Lab` · `Uni3D` · `Dr. Eureka RL` · `SO-101` · `LeRobot`
-
-*Yonsei AI (YAI) · YAICON 2026*
-
-</div>
-
----
-
-## TL;DR
+<p align="center"><img src="assets/tool_rl_parallel.gif" width="70%" alt="Tool-conditioned RL training across parallel Isaac Lab environments"/></p>
 
 Human teleoperation on a low-cost arm is expensive, exhausting, and doesn't transfer — 50 demos give **0%** pick-and-place success, and zero-shot VLA fails in both real and sim. JARVIS replaces the demonstrations entirely: it trains a **tool-conditioned RL policy** in simulation, conditioned on a frozen **Uni3D** tool-geometry latent `z`, then rolls that policy out to auto-generate the training data a VLA needs. One policy generalizes to **unseen tools** through their latent vector — no new demos required.
-
-> **Point cloud in → deployable VLA out.** The whole pipeline runs automatically.
-
----
 
 ## Why this exists
 
@@ -53,8 +40,6 @@ Millions of demos in minutes, in any environment, for any tool.
 </tr>
 </table>
 
----
-
 ## Approach
 
 Two objectives drive the design:
@@ -78,8 +63,6 @@ Zero-demo adaptation: an unseen tool's point cloud goes in, a fine-tuned VLA com
 
 `new tool` → `encode to zₙₑw` → `short RL adaptation` → `sim rollouts` → `SmolVLA fine-tune`
 
----
-
 ## The tool latent space
 
 Tool geometry is the prior. We encode Objaverse-XL tool point clouds with a **pretrained, frozen Uni3D** encoder, reduce to **64-d via PCA** (79.5% variance retained), and cluster with K-means. Only the **cluster representatives** need a grasp annotation — annotation scales with the number of clusters `O(K)`, not the number of tools `O(N)`.
@@ -87,8 +70,6 @@ Tool geometry is the prior. We encode Objaverse-XL tool point clouds with a **pr
 ![Tool latent clusters](assets/tool_latent_clusters.png)
 
 <sub>Left: 3D UMAP of the tool latent space (wrench · pliers · pocketknife · soupspoon · mallet · shovel · screwdriver · pencil). Right: cluster-quality map — 8 clean clusters kept, 3 loose/impure ones dropped.</sub>
-
----
 
 ## Results
 
@@ -133,8 +114,6 @@ Sweeping the training-region ratio, the fine-tuned SmolVLA hits **100% inside th
 
 The adapted policy is rolled out for **500 episodes in ~20 minutes**, uploaded to HuggingFace in LeRobot v3 format, and used to fine-tune **SmolVLA-450M** (LoRA + 4-bit) on a Colab A100.
 
----
-
 ## Pipeline at a glance
 
 ```
@@ -149,12 +128,54 @@ Objaverse-XL tool point cloud
 
 Full stage-by-stage breakdown with verification status: **[PIPELINE.md](PIPELINE.md)**.
 
----
+## Stack
 
-## Repository layout
+| Component | Choice |
+|---|---|
+| Simulation | Isaac Sim 5.1 + Isaac Lab 2.3.0 |
+| RL | RSL-RL PPO, Dr. Eureka reward generation |
+| Tool encoder | Uni3D (pretrained, frozen) → PCA-64 |
+| VLA | SmolVLA-450M (LoRA + 4-bit) |
+| Hardware | SO-101 5-DoF arm + gripper |
+| Data format | LeRobot v3 |
+| Tools dataset | Objaverse-XL (tool categories) |
 
+## Future work
+
+- **Real-world transfer** — sim-to-real on the NVIDIA lightbox (the vision domain is the narrow case where transfer is most plausible). The real SO-101 in the lightbox is shown below.
+- **Domain randomization via NVIDIA Cosmos Transfer 2.5** — photorealistic augmentation to widen the visual training distribution.
+
+<div align="center">
+<img src="assets/real_world_arm.gif" width="60%" alt="Real SO-101 in the lightbox environment"/>
+<br><sub>The real SO-101 (3D-printed) in the green lightbox — the same environment used in simulation.</sub>
+</div>
+
+## Setup
+
+```bash
+# 1. Build the tool latent space (Uni3D frozen → PCA-64 → K-means)
+python tool_latents/build_tool_latents.py --pointclouds data/objaverse_tools --out models/
+python tool_latents/cluster_tools.py --latents models/tool_latents.npy --k 8
+
+# 2. Train the tool-conditioned policy (Windows-native Isaac Lab)
+isaaclab.bat -p rl/train.py --task JarvisMultiTool-v0 --num_envs 4096 --headless
+
+# 3. Encode a new tool and warm-start adapt
+python tool_latents/encode_new_tool.py --pointcloud data/new_tool.ply --pca models/pca_model_dim64.pkl
+isaaclab.bat -p rl/train.py --task JarvisMultiTool-v0 --resume --tool new_tool --max_iter 100
+
+# 4. Roll out → LeRobot dataset → HuggingFace
+python data_pipeline/convert_raw_to_lerobot.py --rollouts logs/rollouts --repo davekim0323/jarvis-<tool>-v1
+
+# 5. Fine-tune SmolVLA (Colab A100) then deploy in sim
+python vla/smolvla_wrapper.py --checkpoint <smolvla_ckpt> --task JarvisMultiTool-v0
 ```
-JARVIS/
+
+> Isaac Sim / Isaac Lab must run **Windows-native** (see [docs/setup.md](docs/setup.md)). WSL2 is used only for SmolVLA inference / ROS2.
+
+## Layout
+
+```text
 ├── tool_latents/        # Uni3D encoding, PCA-64, K-means clustering
 │   ├── build_tool_latents.py
 │   ├── cluster_tools.py
@@ -178,64 +199,10 @@ JARVIS/
 └── assets/              # figures + demo clips
 ```
 
----
-
-## Quickstart
-
-```bash
-# 1. Build the tool latent space (Uni3D frozen → PCA-64 → K-means)
-python tool_latents/build_tool_latents.py --pointclouds data/objaverse_tools --out models/
-python tool_latents/cluster_tools.py --latents models/tool_latents.npy --k 8
-
-# 2. Train the tool-conditioned policy (Windows-native Isaac Lab)
-isaaclab.bat -p rl/train.py --task JarvisMultiTool-v0 --num_envs 4096 --headless
-
-# 3. Encode a new tool and warm-start adapt
-python tool_latents/encode_new_tool.py --pointcloud data/new_tool.ply --pca models/pca_model_dim64.pkl
-isaaclab.bat -p rl/train.py --task JarvisMultiTool-v0 --resume --tool new_tool --max_iter 100
-
-# 4. Roll out → LeRobot dataset → HuggingFace
-python data_pipeline/convert_raw_to_lerobot.py --rollouts logs/rollouts --repo davekim0323/jarvis-<tool>-v1
-
-# 5. Fine-tune SmolVLA (Colab A100) then deploy in sim
-python vla/smolvla_wrapper.py --checkpoint <smolvla_ckpt> --task JarvisMultiTool-v0
-```
-
-> Isaac Sim / Isaac Lab must run **Windows-native** (see [docs/setup.md](docs/setup.md)). WSL2 is used only for SmolVLA inference / ROS2.
-
----
-
-## Stack
-
-| Component | Choice |
-|---|---|
-| Simulation | Isaac Sim 5.1 + Isaac Lab 2.3.0 |
-| RL | RSL-RL PPO, Dr. Eureka reward generation |
-| Tool encoder | Uni3D (pretrained, frozen) → PCA-64 |
-| VLA | SmolVLA-450M (LoRA + 4-bit) |
-| Hardware | SO-101 5-DoF arm + gripper |
-| Data format | LeRobot v3 |
-| Tools dataset | Objaverse-XL (tool categories) |
-
----
-
-## Future work
-
-- **Real-world transfer** — sim-to-real on the NVIDIA lightbox (the vision domain is the narrow case where transfer is most plausible). The real SO-101 in the lightbox is shown below.
-- **Domain randomization via NVIDIA Cosmos Transfer 2.5** — photorealistic augmentation to widen the visual training distribution.
-
-<div align="center">
-<img src="assets/real_world_arm.gif" width="60%" alt="Real SO-101 in the lightbox environment"/>
-<br><sub>The real SO-101 (3D-printed) in the green lightbox — the same environment used in simulation.</sub>
-</div>
-
----
-
-## Team
+## Credits
 
 JARVIS 조 — Yonsei AI (YAI). Mechanical-engineering roots, which is exactly why we care about *tools*. Inspired, of course, by Iron Man's JARVIS.
 
-<div align="center">
-<br>
-<i>Point cloud in. Deployable policy out. No demos.</i>
-</div>
+---
+
+<sub>Z02 · Archive, pre-PhD · Dave (Hyeonjung) Kim · <a href="https://davekim000323.github.io">davekim000323.github.io</a></sub>
