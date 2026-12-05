@@ -6,7 +6,7 @@ Teaching a low-cost SO-101 arm to pick, place and hand over tools with zero huma
 
 ## Overview
 
-<p align="center"><img src="assets/tool_rl_parallel.gif" width="70%" alt="Tool-conditioned RL training across parallel Isaac Lab environments"/></p>
+<p align="center"><img src="docs/media/tool_rl_parallel.gif" width="70%" alt="Tool-conditioned RL training across parallel Isaac Lab environments"/></p>
 
 Human teleoperation on a low-cost arm is expensive, exhausting, and doesn't transfer — 50 demos give **0%** pick-and-place success, and zero-shot VLA fails in both real and sim. JARVIS replaces the demonstrations entirely: it trains a **tool-conditioned RL policy** in simulation, conditioned on a frozen **Uni3D** tool-geometry latent `z`, then rolls that policy out to auto-generate the training data a VLA needs. One policy generalizes to **unseen tools** through their latent vector — no new demos required.
 
@@ -27,7 +27,7 @@ Millions of demos in minutes, in any environment, for any tool.
 </td>
 <td width="45%">
 
-<img src="assets/real_zeroshot.gif" width="49%" alt="Real SO-101 zero-shot"/> <img src="assets/real_lightbox.gif" width="49%" alt="Real SO-101 in lightbox"/>
+<img src="docs/media/real_zeroshot.gif" width="49%" alt="Real SO-101 zero-shot"/> <img src="docs/media/real_lightbox.gif" width="49%" alt="Real SO-101 in lightbox"/>
 
 <sub>Real SO-101 setup. 50 teleop demos → **0%** pick-and-place success; the stepwise keyboard teleop produces non-coordinated trajectories a VLA can't learn from.</sub>
 
@@ -46,7 +46,7 @@ Two objectives drive the design:
 
 Train a single tool-conditioned RL policy `π(a | s, z)` on **K=8 representative tools**.
 
-![Pipeline Preparation](assets/pipeline_prep.png)
+![Pipeline Preparation](docs/media/pipeline_prep.png)
 
 `Dr. Eureka reward` → `Uni3D encode (frozen)` → `K-means representatives` → `tool-conditioned PPO`
 
@@ -54,7 +54,7 @@ Train a single tool-conditioned RL policy `π(a | s, z)` on **K=8 representative
 
 Zero-demo adaptation: an unseen tool's point cloud goes in, a fine-tuned VLA comes out.
 
-![Pipeline Deploy](assets/pipeline_deploy.png)
+![Pipeline Deploy](docs/media/pipeline_deploy.png)
 
 `new tool` → `encode to zₙₑw` → `short RL adaptation` → `sim rollouts` → `SmolVLA fine-tune`
 
@@ -62,7 +62,7 @@ Zero-demo adaptation: an unseen tool's point cloud goes in, a fine-tuned VLA com
 
 Tool geometry is the prior. We encode Objaverse-XL tool point clouds with a **pretrained, frozen Uni3D** encoder, reduce to **64-d via PCA** (79.5% variance retained), and cluster with K-means. Only the **cluster representatives** need a grasp annotation — annotation scales with the number of clusters `O(K)`, not the number of tools `O(N)`.
 
-![Tool latent clusters](assets/tool_latent_clusters.png)
+![Tool latent clusters](docs/media/tool_latent_clusters.png)
 
 <sub>Left: 3D UMAP of the tool latent space (wrench · pliers · pocketknife · soupspoon · mallet · shovel · screwdriver · pencil). Right: cluster-quality map — 8 clean clusters kept, 3 loose/impure ones dropped.</sub>
 
@@ -72,7 +72,7 @@ Tool geometry is the prior. We encode Objaverse-XL tool point clouds with a **pr
 
 ### A single latent prior collapses scratch RL from 5,000 iterations to ~100
 
-![OOD reward curve](assets/results_ood_curve.png)
+![OOD reward curve](docs/media/results_ood_curve.png)
 
 Across **100 held-out (OOD) tools**, the tool-latent policy converges at **~115 iterations** while a from-scratch baseline stays effectively flat — and gives up entirely (0% at 5,000 iters) on **37%** of tools.
 
@@ -88,7 +88,7 @@ Across **100 held-out (OOD) tools**, the tool-latent policy converges at **~115 
 
 ### A deployed SmolVLA generalizes spatially once coverage crosses ~60%
 
-![Region ratio sweep](assets/results_deploy.png)
+![Region ratio sweep](docs/media/results_deploy.png)
 
 Sweeping the training-region ratio, the fine-tuned SmolVLA hits **100% inside the training region at every ratio**. Out-of-distribution positions reach **100% once the training region covers ~60%** of the workspace — and even a tiny 15% region already gives a non-trivial **28%** OOD success.
 
@@ -97,11 +97,11 @@ Sweeping the training-region ratio, the fine-tuned SmolVLA hits **100% inside th
 <table>
 <tr>
 <td width="50%" align="center">
-<img src="assets/cube_pick.gif" width="95%" alt="Cube pick-place"/>
+<img src="docs/media/cube_pick.gif" width="95%" alt="Cube pick-place"/>
 <br><sub><b>Dr. Eureka RL</b> — verified cube pick-and-place</sub>
 </td>
 <td width="50%" align="center">
-<img src="assets/tool_adapt.gif" width="95%" alt="New tool adaptation in 100 iterations"/>
+<img src="docs/media/tool_adapt.gif" width="95%" alt="New tool adaptation in 100 iterations"/>
 <br><sub><b>New-tool warm-start</b> — adapts in ~100 iterations</sub>
 </td>
 </tr>
@@ -121,7 +121,7 @@ Objaverse-XL tool point cloud
                                       └─▶ (upside) real SO-101 lightbox transfer
 ```
 
-Full stage-by-stage breakdown with verification status: **[PIPELINE.md](PIPELINE.md)**.
+Full stage-by-stage breakdown with verification status: **[PIPELINE.md](docs/PIPELINE.md)**.
 
 ## Stack
 
@@ -141,7 +141,7 @@ Full stage-by-stage breakdown with verification status: **[PIPELINE.md](PIPELINE
 - **Domain randomization via NVIDIA Cosmos Transfer 2.5** — photorealistic augmentation to widen the visual training distribution.
 
 <div align="center">
-<img src="assets/real_world_arm.gif" width="60%" alt="Real SO-101 in the lightbox environment"/>
+<img src="docs/media/real_world_arm.gif" width="60%" alt="Real SO-101 in the lightbox environment"/>
 <br><sub>The real SO-101 (3D-printed) in the green lightbox — the same environment used in simulation.</sub>
 </div>
 
@@ -171,28 +171,17 @@ python vla/smolvla_wrapper.py --checkpoint <smolvla_ckpt> --task JarvisMultiTool
 ## Layout
 
 ```text
-├── tool_latents/        # Uni3D encoding, PCA-64, K-means clustering
-│   ├── build_tool_latents.py
-│   ├── cluster_tools.py
-│   └── encode_new_tool.py
-├── rl/                  # Isaac Lab tool-conditioned RL  (task: JarvisMultiTool-v0)
-│   ├── jarvis_env.py
-│   ├── tool_env_cfg.py
-│   ├── mdp_rewards.py
-│   ├── mdp_terminations.py
-│   └── train.py
-├── grasp_transfer/      # cluster-supervised grasp specification for new tools
-│   ├── relative_grasp.py
-│   └── verify_grasp.py
-├── data_pipeline/       # RL rollouts → LeRobot v3 dataset
-│   └── convert_raw_to_lerobot.py
-├── vla/                 # SmolVLA action wrapper (degree→radian)
-│   └── smolvla_wrapper.py
-├── eval/                # trajectory diversity (signature kernel + Vendi score)
-│   └── diversity_analysis.py
-├── docs/                # setup, architecture, positioning
-└── assets/              # figures + demo clips
+tool_latents/          # Uni3D encoding, PCA-64, K-means clustering
+rl/                    # Isaac Lab tool-conditioned RL, task JarvisMultiTool-v0
+grasp_transfer/        # cluster-supervised grasp specification for new tools
+data_pipeline/         # RL rollouts to a LeRobot v3 dataset
+vla/                   # SmolVLA action wrapper
+eval/                  # trajectory diversity
+docs/                  # setup, architecture, PIPELINE
+└── media/             # figures and demo clips
 ```
+
+`assets/` holds weights and downloaded data, `ext/` third-party clones and `runs/` outputs. All three are gitignored in every project repo.
 
 ## Credits
 
