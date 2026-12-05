@@ -1,13 +1,8 @@
 <p align="center"><img src=".github/banner.svg" width="100%" alt="Z02 JARVIS"></p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/status-archived-be123c?style=flat-square&labelColor=24292f" alt="status archived">
-  <img src="https://img.shields.io/badge/Isaac%20Lab-be123c?style=flat-square" alt="Isaac Lab">
-  <img src="https://img.shields.io/badge/SmolVLA-be123c?style=flat-square" alt="SmolVLA">
-  <img src="https://img.shields.io/badge/SO--101-be123c?style=flat-square" alt="SO-101">
-</p>
+Teaching a low-cost SO-101 arm to pick, place and hand over tools with zero human demonstrations.
 
-> Teaching a low-cost SO-101 arm to pick, place and hand over tools with zero human demonstrations.
+<sub><b>Archived</b> &nbsp;·&nbsp; Isaac Lab, SmolVLA, Uni3D, SO-101 &nbsp;·&nbsp; Yonsei AI, YAICON 2026</sub>
 
 ## Overview
 
@@ -205,4 +200,4 @@ JARVIS 조 — Yonsei AI (YAI). Mechanical-engineering roots, which is exactly w
 
 ---
 
-<sub>Z02 · Archive, pre-PhD · Dave (Hyeonjung) Kim · <a href="https://davekim000323.github.io">davekim000323.github.io</a></sub>
+<sub>Z02 · Archive · Dave (Hyeonjung) Kim · <a href="https://davekim000323.github.io">davekim000323.github.io</a></sub>
